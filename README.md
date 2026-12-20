@@ -6,7 +6,7 @@
 
 An OpenAI-compatible privacy gateway that masks PII before LLM requests and restores it in responses.
 
-[![CI](https://github.com/11djl/pii-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/11djl/pii-gateway/actions/workflows/ci.yml)
+[![CI](https://github.com/PandouPower/pii-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/PandouPower/pii-gateway/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)
 
@@ -50,7 +50,7 @@ flowchart LR
 ### 本地运行
 
 ```bash
-git clone https://github.com/11djl/pii-gateway.git
+git clone https://github.com/PandouPower/pii-gateway.git
 cd pii-gateway
 pip install -e ".[dev]"
 uvicorn pii_gateway.main:app --reload --port 8000
