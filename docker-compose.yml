@@ -1,0 +1,12 @@
+services:
+  gateway:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      PII_GATEWAY_CONFIG: /app/config.yaml
+      UPSTREAM_API_KEY: ${UPSTREAM_API_KEY:-}
+    volumes:
+      - ./config.example.yaml:/app/config.yaml:ro
+      - ./data:/app/data
+    restart: unless-stopped

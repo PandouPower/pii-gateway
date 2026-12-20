@@ -1,0 +1,28 @@
+# pii-gateway configuration
+# Copy to config.yaml and edit. Keep secrets in environment variables.
+
+upstream:
+  # Any OpenAI-compatible endpoint, e.g. https://api.deepseek.com/v1
+  base_url: "https://api.openai.com/v1"
+  # Name of the environment variable holding the upstream API key.
+  api_key_env: "UPSTREAM_API_KEY"
+  timeout_seconds: 60
+
+masking:
+  # Built-in rules: phone_cn, email, id_card_cn, bank_card
+  rules:
+    - phone_cn
+    - email
+    - id_card_cn
+    - bank_card
+  # Strings that must never be masked.
+  whitelist: []
+  # Extra regex rules, e.g. [{ name: order_no, pattern: "ORD-\\d{8}" }]
+  custom_patterns: []
+
+session:
+  # How long placeholder -> original mappings are kept (seconds).
+  ttl_seconds: 1800
+
+storage:
+  audit_db: "data/audit.db"
