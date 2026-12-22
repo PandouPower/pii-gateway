@@ -68,9 +68,10 @@ def test_ner_combines_with_regex_rules_and_restores() -> None:
 
 def test_ner_stopwords_are_not_masked() -> None:
     masker = Masker()
-    result = masker.mask("他的银行卡和支付宝都绑定了", "n11")
+    result = masker.mask("他的银行卡和支付宝都绑定了，谢谢", "n11")
     assert "银行卡" in result.text
     assert "支付宝" in result.text
+    assert "谢谢" in result.text
     assert result.count == 0
 
 

@@ -21,7 +21,9 @@ jieba.setLogLevel(logging.ERROR)
 
 # Built-in regex detection rules. Order matters: the most specific patterns run first.
 BUILTIN_RULES: dict[str, re.Pattern[str]] = {
-    "email": re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
+    "email": re.compile(
+        r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?![A-Za-z0-9-])"
+    ),
     "id_card_cn": re.compile(
         r"(?<![0-9A-Za-z])[1-9]\d{5}(?:19|20)\d{2}"
         r"(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?![0-9A-Za-z])"
@@ -31,7 +33,7 @@ BUILTIN_RULES: dict[str, re.Pattern[str]] = {
         r"(?<![A-Za-z0-9])[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使领]"
         r"[A-HJ-NP-Z][A-HJ-NP-Z0-9]{4,5}[A-HJ-NP-Z0-9挂学警港澳](?![A-Za-z0-9])"
     ),
-    "phone_cn": re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)"),
+    "phone_cn": re.compile(r"(?<![0-9A-Za-z])1[3-9]\d{9}(?![0-9A-Za-z])"),
 }
 
 # jieba part-of-speech tags mapped to rule names. These run after the regex rules.
@@ -41,8 +43,11 @@ NER_RULES: dict[str, str] = {
     "location": "ns",
 }
 
-# Words jieba's POS tagger labels as person names but that are not PII.
-NER_STOPWORDS = frozenset({"银行卡", "支付宝"})
+# Words jieba's POS tagger labels as person / organization / location names but
+# that are common vocabulary, not PII (found by running pii-bench).
+NER_STOPWORDS = frozenset(
+    {"银行卡", "支付宝", "谢谢", "长度", "城市", "满意度", "籍贯", "盖章", "财务部", "今天下午"}
+)
 
 RULE_ORDER = [
     "email",

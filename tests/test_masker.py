@@ -109,6 +109,29 @@ def test_email_without_tld_is_not_masked() -> None:
     assert result.count == 0
 
 
+def test_email_adjacent_to_chinese_is_fully_masked() -> None:
+    masker = Masker()
+    text = "如需对账，请将账单发送至lina.dev87@example.com。"
+    result = masker.mask(text, "s22")
+    assert result.text == "如需对账，请将账单发送至[EMAIL_1]。"
+    assert masker.restore(result.text, "s22") == text
+
+
+def test_email_followed_by_chinese_is_masked() -> None:
+    masker = Masker()
+    text = "请把简历发到liuyang.work@qq.com，注明应聘岗位。"
+    result = masker.mask(text, "s23")
+    assert result.text == "请把简历发到[EMAIL_1]，注明应聘岗位。"
+
+
+def test_phone_inside_model_number_is_not_masked() -> None:
+    masker = Masker()
+    text = "产品型号 A13812345678B，已停产。"
+    result = masker.mask(text, "s24")
+    assert result.text == text
+    assert result.count == 0
+
+
 def test_license_plate_is_masked_and_restored() -> None:
     masker = Masker()
     text = "车牌京A12345请查"
