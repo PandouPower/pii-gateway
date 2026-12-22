@@ -40,8 +40,8 @@ flowchart LR
 - [x] 可逆脱敏引擎：手机号 / 邮箱 / 身份证（校验位）/ 银行卡（Luhn）/ 车牌 + jieba 人名 / 机构名 / 地名 + 自定义正则 + 白名单
 - [x] `/v1/mask`、`/v1/restore` 接口
 - [x] 按会话隔离的占位符映射 + TTL
-- [ ] OpenAI 兼容代理 `/v1/chat/completions`（含 SSE 流式还原）
-- [ ] 审计日志持久化
+- [x] OpenAI 兼容代理 `/v1/chat/completions`（非流式 + SSE 流式跨 chunk 还原）
+- [x] 审计日志持久化（SQLite，只存实体类型 / 数量 / 耗时 / token，不落明文）+ `GET /v1/audit`
 - [ ] Web 演示页
 
 ## 快速开始
@@ -90,6 +90,27 @@ curl -s http://localhost:8000/v1/restore \
   -d '{"text": "已登记 [PHONE_1]", "session_id": "demo"}'
 ```
 
+### 作为代理使用
+
+把 `config.yaml` 里的 `upstream.base_url` 指向任意 OpenAI 兼容端点，并设置环境变量 `UPSTREAM_API_KEY`（变量名由 `upstream.api_key_env` 指定），然后直接把请求发给网关：
+
+```bash
+curl -s http://localhost:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "X-Session-Id: demo" \
+  -d '{"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "帮我登记王女士电话 13812345678"}]}'
+```
+
+网关先把 `messages` 里的敏感信息替换成占位符再转发，上游模型只看到 `[PERSON_1]`、`[PHONE_1]`；响应返回时自动还原成原文。`stream: true` 时按 SSE 透传，占位符被切到多个 chunk 也能完整还原。
+
+每次请求都会写一条审计记录（request_id、会话、模型、状态码、命中实体类型与数量、耗时、token），**不记录任何明文**：
+
+```bash
+curl -s "http://localhost:8000/v1/audit?limit=5"
+```
+
+会话范围默认取请求头 `X-Session-Id`，没有时取请求体里的 `user` 字段，再没有就是 `default`。
+
 ## 配置
 
 复制 `config.example.yaml` 为 `config.yaml`，用环境变量 `PII_GATEWAY_CONFIG` 指定路径；API Key 只从环境变量读取，不写进配置文件。
@@ -106,18 +127,20 @@ curl -s http://localhost:8000/v1/restore \
 
 - **先正则，后 NER**：正则规则可预测、可单测，身份证走 GB 11643 校验位、银行卡走 Luhn 校验过滤误报；人名 / 机构名 / 地名用 jieba 词性标注在正则脱敏之后补充，误伤交给白名单兜底。
 - **映射只在内存**：占位符到原文的映射只存在进程内存并带 TTL，不落盘，重启即失效。
+- **流式还原按 chunk 缓冲**：占位符可能被 SSE 切到两个 chunk 里（如 `[PHO` + `NE_1]`），`StreamRestorer` 会把末尾疑似占位符的片段留到下一个 chunk 再还原，`[DONE]` 之前 flush 剩余内容。
+- **审计不落明文**：审计表只存实体类型、数量、耗时和 token，排障时足够定位问题，又不会变成新的泄露点。
 - **按会话隔离**：不同 `session_id` 的占位符互不可见，避免串话和越权还原。
 
 ## 已知局限
 
 - jieba 人名 / 机构名 / 地名识别召回有限，公司简称、新词可能漏检，需要时用自定义正则补充
-- 暂不支持图片、PDF 等非文本输入
-- SSE 流式还原正在开发中
+- 暂不支持图片、PDF 等非文本输入；只脱敏 `messages` 中的文本，`tools` 定义等字段原样透传
+- 占位符映射只在单进程内存里，多副本部署时同一会话需要粘到同一实例（共享存储规划在后续版本）
 
 ## Roadmap
 
 - **v0.1** OpenAI 兼容代理，支持非流式与 SSE 流式还原
-- **v0.2** 审计日志持久化、mask / hash 脱敏策略
+- **v0.2** mask / hash 脱敏策略、多副本共享会话映射
 - **v0.3** Web 演示页、可观测指标
 
 ## License
