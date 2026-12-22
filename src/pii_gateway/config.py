@@ -20,7 +20,16 @@ class MaskingConfig(BaseModel):
     """Which rules to apply and what to leave untouched."""
 
     rules: list[str] = Field(
-        default_factory=lambda: ["phone_cn", "email", "id_card_cn", "bank_card"]
+        default_factory=lambda: [
+            "phone_cn",
+            "email",
+            "id_card_cn",
+            "bank_card",
+            "license_plate",
+            "person_name",
+            "organization",
+            "location",
+        ]
     )
     whitelist: list[str] = Field(default_factory=list)
     custom_patterns: list[dict[str, str]] = Field(default_factory=list)

@@ -29,3 +29,18 @@ def test_sessions_are_isolated() -> None:
     client.post("/v1/mask", json={"text": "13812345678", "session_id": "a"})
     restored = client.post("/v1/restore", json={"text": "[PHONE_1]", "session_id": "b"}).json()
     assert restored["text"] == "[PHONE_1]"
+
+
+def test_mask_reports_person_entity() -> None:
+    client = TestClient(create_app())
+    payload = client.post(
+        "/v1/mask", json={"text": "请联系张三，手机 13812345678", "session_id": "t2"}
+    ).json()
+    assert payload["text"] == "请联系[PERSON_1]，手机 [PHONE_1]"
+    types = {entity["type"] for entity in payload["entities"]}
+    assert types == {"person_name", "phone_cn"}
+
+    restored = client.post(
+        "/v1/restore", json={"text": "已通知 [PERSON_1]", "session_id": "t2"}
+    ).json()
+    assert restored["text"] == "已通知 张三"

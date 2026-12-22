@@ -9,12 +9,17 @@ upstream:
   timeout_seconds: 60
 
 masking:
-  # Built-in rules: phone_cn, email, id_card_cn, bank_card
+  # Built-in rules: phone_cn, email, id_card_cn, bank_card, license_plate,
+  # person_name, organization, location (the last three use jieba POS tagging)
   rules:
     - phone_cn
     - email
     - id_card_cn
     - bank_card
+    - license_plate
+    - person_name
+    - organization
+    - location
   # Strings that must never be masked.
   whitelist: []
   # Extra regex rules, e.g. [{ name: order_no, pattern: "ORD-\\d{8}" }]
