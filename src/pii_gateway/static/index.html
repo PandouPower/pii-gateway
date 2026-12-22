@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pii-gateway 演示</title>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --card: #ffffff;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --accent: #2563eb;
+    --accent-ink: #ffffff;
+    --chip: #eef2ff;
+    --chip-ink: #3730a3;
+    --ok: #059669;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.6 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  header {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 36px 20px 12px;
+  }
+  header h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.02em; }
+  header p { margin: 0; color: var(--muted); }
+  main { max-width: 960px; margin: 0 auto; padding: 12px 20px 48px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+  label { display: block; margin-bottom: 8px; font-weight: 600; }
+  textarea {
+    width: 100%;
+    resize: vertical;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font: inherit;
+    color: var(--ink);
+    background: #fbfcfe;
+  }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  button {
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 18px;
+    font: inherit;
+    font-weight: 600;
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.6; cursor: default; }
+  button.ghost {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--line);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .grid .card { margin-bottom: 0; }
+  pre {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    min-height: 54px;
+    font: 13px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip {
+    background: var(--chip);
+    color: var(--chip-ink);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  td.empty { color: var(--muted); text-align: center; padding: 18px 6px; }
+  .ok { color: var(--ok); }
+  footer { color: var(--muted); font-size: 13px; text-align: center; padding: 0 20px 32px; }
+  footer a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>pii-gateway</h1>
+  <p>给 LLM 应用加一层隐私闸门：请求发出前自动脱敏，响应返回后自动还原，全程审计留痕。</p>
+</header>
+<main>
+  <section class="card">
+    <label for="text">输入一段包含隐私信息的文本</label>
+    <textarea id="text" rows="4">请转告张三，他的手机号是 13812345678，车牌京A12345，邮箱 zhangsan@example.com，身份证 11010519491231002X。</textarea>
+    <div class="row">
+      <button id="run">运行演示</button>
+      <button id="sample" class="ghost">换个例子</button>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>① 发给模型之前（脱敏后）</h2>
+      <pre id="masked">点“运行演示”开始</pre>
+      <div id="entities" class="chips"></div>
+    </div>
+    <div class="card">
+      <h2>② 模型回复（模拟，只看到占位符）</h2>
+      <pre id="reply">—</pre>
+    </div>
+    <div class="card">
+      <h2>③ 客户端拿到的结果（还原后）</h2>
+      <pre id="restored">—</pre>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>审计记录</h2>
+    <p class="hint">只记录实体类型、数量、耗时与 token，不保存任何明文。经 <code>/v1/chat/completions</code> 代理的请求会出现在这里。</p>
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>模型</th>
+          <th>流式</th>
+          <th>命中实体</th>
+          <th>耗时</th>
+          <th>状态</th>
+        </tr>
+      </thead>
+      <tbody id="audit">
+        <tr><td class="empty" colspan="6">加载中…</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+<footer>
+  接口文档：<a href="/docs">/docs</a> · 健康检查：<a href="/healthz">/healthz</a>
+</footer>
+
+<script>
+  const samples = [
+    "请转告张三，他的手机号是 13812345678，车牌京A12345，邮箱 zhangsan@example.com，身份证 11010519491231002X。",
+    "客户李四的银行卡 6222020200112233446，手机 13912345678，明天在上海见面。",
+    "订单 ORD-20261220 已发货，收货人王小明，电话 13700001111，地址在清华大学附近。"
+  ];
+  let sampleIndex = 0;
+  const $ = (id) => document.getElementById(id);
+
+  async function post(path, body) {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!response.ok) throw new Error(path + " 返回 " + response.status);
+    return response.json();
+  }
+
+  async function run() {
+    const text = $("text").value.trim();
+    if (!text) return;
+    const button = $("run");
+    button.disabled = true;
+    try {
+      const session = "demo-" + Math.random().toString(36).slice(2, 10);
+      const masked = await post("/v1/mask", { text, session_id: session });
+      $("masked").textContent = masked.text;
+      $("entities").innerHTML = masked.entities
+        .map((item) => `<span class="chip">${item.type} → ${item.placeholder}</span>`)
+        .join("");
+
+      const reply = "已收到，信息如下：" + masked.text;
+      $("reply").textContent = reply;
+
+      const restored = await post("/v1/restore", { text: reply, session_id: session });
+      $("restored").textContent = restored.text;
+      await loadAudit();
+    } catch (error) {
+      $("masked").textContent = "出错了：" + error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function formatTime(seconds) {
+    const date = new Date(seconds * 1000);
+    return date.toLocaleTimeString("zh-CN", { hour12: false });
+  }
+
+  async function loadAudit() {
+    const body = $("audit");
+    try {
+      const data = await (await fetch("/v1/audit?limit=5")).json();
+      if (!data.items.length) {
+        body.innerHTML = '<tr><td class="empty" colspan="6">暂无代理请求记录——配置 upstream 后，经 /v1/chat/completions 的请求会出现在这里</td></tr>';
+        return;
+      }
+      body.innerHTML = data.items
+        .map((item) => {
+          const types = Object.entries(item.entity_types)
+            .map(([name, count]) => `${name}×${count}`)
+            .join("、") || "—";
+          return `<tr>
+            <td>${formatTime(item.created_at)}</td>
+            <td>${item.model || "—"}</td>
+            <td>${item.stream ? "是" : "否"}</td>
+            <td>${types}</td>
+            <td>${item.latency_ms} ms</td>
+            <td class="${item.status < 400 ? "ok" : ""}">${item.status}</td>
+          </tr>`;
+        })
+        .join("");
+    } catch (error) {
+      body.innerHTML = `<tr><td class="empty" colspan="6">审计记录加载失败：${error.message}</td></tr>`;
+    }
+  }
+
+  $("run").addEventListener("click", run);
+  $("sample").addEventListener("click", () => {
+    sampleIndex = (sampleIndex + 1) % samples.length;
+    $("text").value = samples[sampleIndex];
+  });
+  loadAudit();
+</script>
+</body>
+</html>

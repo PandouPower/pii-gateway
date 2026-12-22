@@ -10,6 +10,13 @@ def test_healthz() -> None:
     assert response.json()["status"] == "ok"
 
 
+def test_demo_page_is_served() -> None:
+    client = TestClient(create_app())
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "pii-gateway" in response.text
+
+
 def test_mask_and_restore_roundtrip() -> None:
     client = TestClient(create_app())
     original = "请联系张三，手机 13812345678，邮箱 zhangsan@example.com"

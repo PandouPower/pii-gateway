@@ -41,6 +41,9 @@ NER_RULES: dict[str, str] = {
     "location": "ns",
 }
 
+# Words jieba's POS tagger labels as person names but that are not PII.
+NER_STOPWORDS = frozenset({"银行卡", "支付宝"})
+
 RULE_ORDER = [
     "email",
     "id_card_cn",
@@ -211,6 +214,7 @@ class Masker:
                 or rule not in self.ner_rules
                 or len(word) < 2
                 or word in self.whitelist
+                or word in NER_STOPWORDS
             ):
                 pieces.append(word)
                 continue
